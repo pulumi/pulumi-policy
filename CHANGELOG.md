@@ -2,6 +2,7 @@
 
 - Python: Support protobuf v6.x
 - Python: Return exceptions correctly
+- Go: Add a Go SDK for writing policy packs, `github.com/pulumi/pulumi-policy/sdk/go/policy`
 
 ## 1.21.0 (2026-05-20)
 
