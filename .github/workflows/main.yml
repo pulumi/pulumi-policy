@@ -56,6 +56,9 @@ jobs:
       - name: Lint Python
         run: |
           cd sdk/python && make lint
+      - name: Lint Go
+        run: |
+          cd sdk/go && make lint
     strategy:
       fail-fast: true
       matrix:
