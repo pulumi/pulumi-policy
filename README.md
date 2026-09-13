@@ -32,9 +32,9 @@ Looking for examples? Please refer to the [examples repo](https://github.com/pul
 
 ## Languages
 
-Policies can be written in TypeScript/JavaScript (Node.js) or Python and can be applied to Pulumi stacks written in any language.
+Policies can be written in TypeScript/JavaScript (Node.js), Python, or Go and can be applied to Pulumi stacks written in any language.
 
 - **[TypeScript/JavaScript](https://www.pulumi.com/docs/reference/pkg/nodejs/pulumi/policy/)** - Stable
 - **[Python](https://www.pulumi.com/docs/reference/pkg/python/pulumi_policy/)** - Stable
+- **[Go](sdk/go)** - Preview
 - **.NET** - [Future](https://github.com/pulumi/pulumi-policy/issues/229)
-- **Go** - [Future](https://github.com/pulumi/pulumi-policy/issues/230)

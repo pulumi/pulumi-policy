@@ -18,3 +18,6 @@ to do a release, for example:
 ```
 @release-bot release pulumi-policy minor
 ```
+
+The Go SDK is a separate Go module in `sdk/go`. After the `vX.Y.Z` tag exists, push a `sdk/go/vX.Y.Z` tag on
+the same commit so that `go get github.com/pulumi/pulumi-policy/sdk/go@vX.Y.Z` resolves.
