@@ -203,91 +203,99 @@ func runPolicyPackIntegrationTestWithStackTags(
 	}()
 
 	require.NotEmpty(t, scenarios, "no test scenarios provided")
-	runScenarios := func(policyPackDirectoryPath string) {
-		t.Run(policyPackDirectoryPath, func(t *testing.T) {
-			e.T = t
-
-			// Clean up the stack after running through the scenarios, so that subsequent runs
-			// begin on a clean slate.
-			defer e.RunCommand("pulumi", "destroy", "--yes")
-
-			for idx, scenario := range scenarios {
-				// Create a sub-test so go test will output data incrementally, which will let
-				// a CI system like Travis know not to kill the job if no output is sent after 10m.
-				// idx+1 to make it 1-indexed.
-				scenarioName := fmt.Sprintf("scenario_%d", idx+1)
-				t.Run(scenarioName, func(t *testing.T) {
-					e.T = t
-
-					e.RunCommand("pulumi", "config", "set", "scenario", fmt.Sprintf("%d", idx+1))
-
-					cmd := "pulumi"
-					args := []string{"up", "--yes", "--policy-pack", policyPackDirectoryPath}
-
-					// If there is config for the scenario, write it out to a file and pass the file path
-					// as a --policy-pack-config argument.
-					if len(scenario.PolicyPackConfig) > 0 {
-						// Marshal the config to JSON, with indentation for easier debugging.
-						bytes, err := json.MarshalIndent(scenario.PolicyPackConfig, "", "    ")
-						require.NoError(t, err)
-
-						// Change to the config directory.
-						configDir := filepath.Join(e.RootPath, "config", scenarioName)
-						e.CWD = configDir
-
-						// Write the JSON to a file.
-						filename := "policy-config.json"
-						e.WriteTestFile(filename, string(bytes))
-
-						// Add the policy config argument.
-						policyConfigFile := filepath.Join(configDir, filename)
-						args = append(args, "--policy-pack-config", policyConfigFile)
-
-						// Change back to the program directory to proceed with the update.
-						e.CWD = programDir
-					}
-
-					if runtime == Python || hasPythonPack {
-						cmd = "pipenv"
-						args = append([]string{"run", "pulumi"}, args...)
-					}
-
-					if len(scenario.WantErrors) == 0 {
-						t.Log("No errors are expected.")
-						e.RunCommand(cmd, args...)
-					} else {
-						var stdout, stderr string
-						if scenario.Advisory {
-							stdout, stderr = e.RunCommand(cmd, args...)
-						} else {
-							stdout, stderr = e.RunCommandExpectError(cmd, args...)
-						}
-
-						for _, wantErr := range scenario.WantErrors {
-							inSTDOUT := strings.Contains(stdout, wantErr)
-							inSTDERR := strings.Contains(stderr, wantErr)
-
-							if !inSTDOUT && !inSTDERR {
-								t.Errorf("Did not find expected error %q", wantErr)
-							}
-						}
-
-						if t.Failed() {
-							t.Logf("Command output:\nSTDOUT:\n%v\n\nSTDERR:\n%v\n\n", stdout, stderr)
-						}
-					}
-				})
-			}
-		})
-	}
-	runScenarios(packDir)
+	usePipenv := runtime == Python || hasPythonPack
+	runPolicyScenarios(t, e, programDir, packDir, usePipenv, scenarios)
 	if hasPythonPack {
-		runScenarios(pythonPackDir)
+		runPolicyScenarios(t, e, programDir, pythonPackDir, usePipenv, scenarios)
 	}
 
 	e.T = t
 	t.Log("Finished test scenarios.")
 	// Cleanup already registered via defer.
+}
+
+// runPolicyScenarios runs `pulumi up` in programDir with the policy pack at policyPackPath once per scenario,
+// checks the expected output, and destroys the stack's resources afterwards. When usePipenv is set, the CLI
+// runs inside the pipenv virtual environment.
+func runPolicyScenarios(
+	t *testing.T, e *ptesting.Environment, programDir, policyPackPath string, usePipenv bool,
+	scenarios []policyTestScenario,
+) {
+	t.Run(policyPackPath, func(t *testing.T) {
+		e.T = t
+
+		// Clean up the stack after running through the scenarios, so that subsequent runs
+		// begin on a clean slate.
+		defer e.RunCommand("pulumi", "destroy", "--yes")
+
+		for idx, scenario := range scenarios {
+			// Create a sub-test so go test will output data incrementally, which will let
+			// a CI system like Travis know not to kill the job if no output is sent after 10m.
+			// idx+1 to make it 1-indexed.
+			scenarioName := fmt.Sprintf("scenario_%d", idx+1)
+			t.Run(scenarioName, func(t *testing.T) {
+				e.T = t
+
+				e.RunCommand("pulumi", "config", "set", "scenario", fmt.Sprintf("%d", idx+1))
+
+				cmd := "pulumi"
+				args := []string{"up", "--yes", "--policy-pack", policyPackPath}
+
+				// If there is config for the scenario, write it out to a file and pass the file path
+				// as a --policy-pack-config argument.
+				if len(scenario.PolicyPackConfig) > 0 {
+					// Marshal the config to JSON, with indentation for easier debugging.
+					bytes, err := json.MarshalIndent(scenario.PolicyPackConfig, "", "    ")
+					require.NoError(t, err)
+
+					// Change to the config directory.
+					configDir := filepath.Join(e.RootPath, "config", scenarioName)
+					e.CWD = configDir
+
+					// Write the JSON to a file.
+					filename := "policy-config.json"
+					e.WriteTestFile(filename, string(bytes))
+
+					// Add the policy config argument.
+					policyConfigFile := filepath.Join(configDir, filename)
+					args = append(args, "--policy-pack-config", policyConfigFile)
+
+					// Change back to the program directory to proceed with the update.
+					e.CWD = programDir
+				}
+
+				if usePipenv {
+					cmd = "pipenv"
+					args = append([]string{"run", "pulumi"}, args...)
+				}
+
+				if len(scenario.WantErrors) == 0 {
+					t.Log("No errors are expected.")
+					e.RunCommand(cmd, args...)
+				} else {
+					var stdout, stderr string
+					if scenario.Advisory {
+						stdout, stderr = e.RunCommand(cmd, args...)
+					} else {
+						stdout, stderr = e.RunCommandExpectError(cmd, args...)
+					}
+
+					for _, wantErr := range scenario.WantErrors {
+						inSTDOUT := strings.Contains(stdout, wantErr)
+						inSTDERR := strings.Contains(stderr, wantErr)
+
+						if !inSTDOUT && !inSTDERR {
+							t.Errorf("Did not find expected error %q", wantErr)
+						}
+					}
+
+					if t.Failed() {
+						t.Logf("Command output:\nSTDOUT:\n%v\n\nSTDERR:\n%v\n\n", stdout, stderr)
+					}
+				}
+			})
+		}
+	})
 }
 
 // Test invalid policies.
