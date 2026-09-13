@@ -1,0 +1,2 @@
+runtime: go
+description: A Go policy pack for integration tests.

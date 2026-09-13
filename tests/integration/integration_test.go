@@ -24,6 +24,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pulumi/pulumi/sdk/v3/go/common/resource/sig"
 	ptesting "github.com/pulumi/pulumi/sdk/v3/go/common/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -46,6 +47,8 @@ type policyTestScenario struct {
 	Advisory bool
 	// The Policy Pack configuration to use for the test scenario.
 	PolicyPackConfig map[string]PolicyConfig
+	// Check, when set, runs after the command succeeds to make assertions about the stack.
+	Check func(t *testing.T, e *ptesting.Environment)
 }
 
 func pathEnvWith(path string) string {
@@ -293,8 +296,140 @@ func runPolicyScenarios(
 						t.Logf("Command output:\nSTDOUT:\n%v\n\nSTDERR:\n%v\n\n", stdout, stderr)
 					}
 				}
+
+				if scenario.Check != nil {
+					scenario.Check(t, e)
+				}
 			})
 		}
+	})
+}
+
+// runGoPolicyPackIntegrationTest creates a stack for the YAML program in testDirName/program and runs the
+// scenarios against the Go policy pack in testDirName/policy-pack-go twice: first from the pack directory,
+// which the CLI builds through the Go language host, then as a prebuilt binary.
+func runGoPolicyPackIntegrationTest(t *testing.T, testDirName string, scenarios []policyTestScenario) {
+	t.Logf("Running Go Policy Pack Integration Test from directory %q", testDirName)
+	require.NotEmpty(t, scenarios, "no test scenarios provided")
+
+	cwd, err := os.Getwd()
+	require.NoError(t, err)
+	sdkDir, err := filepath.Abs(filepath.Join(cwd, "..", "..", "sdk", "go"))
+	require.NoError(t, err)
+	stackName := fmt.Sprintf("%s-%d", testDirName, time.Now().Unix()%100000)
+
+	e := ptesting.NewEnvironment(t)
+	defer e.DeleteIfNotFailed()
+	e.ImportDirectory(filepath.Join(cwd, testDirName))
+
+	// Point the pack at the SDK in this repository, and build the binary for the second run.
+	packDir := filepath.Join(e.RootPath, "policy-pack-go")
+	e.CWD = packDir
+	e.RunCommand("go", "mod", "edit", "-replace", "github.com/pulumi/pulumi-policy/sdk/go="+sdkDir)
+	e.RunCommand("go", "mod", "tidy")
+	packBinary := filepath.Join(e.RootPath, "bin", "policy-pack-go")
+	if runtime.GOOS == "windows" {
+		packBinary += ".exe"
+	}
+	e.RunCommand("go", "build", "-o", packBinary, ".")
+
+	programDir := filepath.Join(e.RootPath, "program")
+	e.CWD = programDir
+	e.RunCommand("pulumi", "login", "--cloud-url", e.LocalURL())
+	e.RunCommand("pulumi", "stack", "init", stackName)
+	defer func() {
+		t.Log("Cleaning up Stack")
+		e.T = t
+		e.CWD = programDir
+		e.RunCommand("pulumi", "destroy", "--yes")
+		e.RunCommand("pulumi", "stack", "rm", "--yes")
+	}()
+
+	runPolicyScenarios(t, e, programDir, packDir, false, scenarios)
+	runPolicyScenarios(t, e, programDir, packBinary, false, scenarios)
+
+	e.T = t
+	t.Log("Finished test scenarios.")
+}
+
+// assertSecretInput returns a scenario check that the named resource's input key is a secret whose plaintext is
+// want.
+func assertSecretInput(resourceName, key, want string) func(t *testing.T, e *ptesting.Environment) {
+	return func(t *testing.T, e *ptesting.Environment) {
+		stdout, _ := e.RunCommand("pulumi", "stack", "export", "--show-secrets")
+		var export struct {
+			Deployment struct {
+				Resources []struct {
+					URN    string                     `json:"urn"`
+					Inputs map[string]json.RawMessage `json:"inputs"`
+				} `json:"resources"`
+			} `json:"deployment"`
+		}
+		require.NoError(t, json.Unmarshal([]byte(stdout), &export))
+
+		for _, r := range export.Deployment.Resources {
+			if !strings.HasSuffix(r.URN, "::"+resourceName) {
+				continue
+			}
+			var secret map[string]string
+			require.NoErrorf(t, json.Unmarshal(r.Inputs[key], &secret),
+				"input %q of %s is not a secret: %s", key, r.URN, r.Inputs[key])
+			assert.Equalf(t, sig.Secret, secret[sig.Key], "input %q of %s is not a secret", key, r.URN)
+			var plaintext string
+			require.NoError(t, json.Unmarshal([]byte(secret["plaintext"]), &plaintext))
+			assert.Equal(t, want, plaintext)
+			return
+		}
+		t.Errorf("resource %q not found in the stack export", resourceName)
+	}
+}
+
+// Test a Go policy pack: config schema defaults and overrides, unknown values during preview, stack
+// validation, and remediation of a secret input.
+func TestGoPolicyPack(t *testing.T) {
+	t.Parallel()
+
+	runGoPolicyPackIntegrationTest(t, "go_policy_pack", []policyTestScenario{
+		// The first update creates the resources. The config schema default applies, the pet prefix is unknown
+		// during the preview, and remediation replaces a secret input, which stays secret in the state.
+		// Remediation is checked on create: when a remediation forces a replacement of an existing resource,
+		// Pulumi CLI v3.262.0 keeps the program's inputs, with the Node.js SDK as well.
+		{
+			WantErrors: []string{
+				"short: length 5 is below the minimum of 6",
+				"can't run policy 'pet-prefix-length' from policy pack 'go-policy-pack@v0.0.1' during preview: " +
+					"value at .prefix can't be known during preview",
+			},
+			Advisory: true,
+			PolicyPackConfig: map[string]PolicyConfig{
+				"override-special": {"enforcementLevel": "remediate"},
+			},
+			Check: assertSecretInput("secretive", "overrideSpecial", "_"),
+		},
+		// Config overrides the enforcement level and the minimum length.
+		{
+			WantErrors: []string{
+				"short: length 5 is below the minimum of 10",
+				"secretive: length 8 is below the minimum of 10",
+			},
+			PolicyPackConfig: map[string]PolicyConfig{
+				"min-length": {"enforcementLevel": "mandatory", "minLength": 10},
+			},
+		},
+		// Stack validation reads its config.
+		{
+			WantErrors: []string{"found 2 random strings; the maximum is 1"},
+			PolicyPackConfig: map[string]PolicyConfig{
+				"max-random-strings": {"enforcementLevel": "mandatory", "maxResources": 1},
+			},
+		},
+		// Remediation runs again on the existing resources, and the remediated input stays secret in the state.
+		{
+			PolicyPackConfig: map[string]PolicyConfig{
+				"override-special": {"enforcementLevel": "remediate"},
+			},
+			Check: assertSecretInput("secretive", "overrideSpecial", "_"),
+		},
 	})
 }
 

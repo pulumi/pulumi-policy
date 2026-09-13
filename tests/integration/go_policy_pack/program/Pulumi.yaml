@@ -1,0 +1,19 @@
+name: go-policy-pack-program
+runtime: yaml
+description: Random resources validated and remediated by a Go policy pack.
+resources:
+  short:
+    type: random:RandomString
+    properties:
+      length: 5
+  secretive:
+    type: random:RandomString
+    properties:
+      length: 8
+      overrideSpecial:
+        fn::secret: "!@"
+  pet:
+    type: random:RandomPet
+    properties:
+      # Unknown during the first preview, because the string has not been generated yet.
+      prefix: ${short.result}
