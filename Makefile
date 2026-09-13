@@ -1,5 +1,5 @@
 PROJECT_NAME := policy
-SUB_PROJECTS := sdk/nodejs/policy sdk/python
+SUB_PROJECTS := sdk/nodejs/policy sdk/python sdk/go
 include build/common.mk
 
 .PHONY: ensure

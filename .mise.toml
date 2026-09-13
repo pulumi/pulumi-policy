@@ -1,5 +1,5 @@
 [tools]
-go = "1.24"
+go = "1.25"
 node = "20"
 bun = "latest"
 python = '3.10'
