@@ -432,7 +432,8 @@ class GetAnalyzerInfoTests(unittest.TestCase):
             ),
             tags=["security", "compliance"],
             remediation_steps="Fix the resource",
-            url="https://example.com/policy"
+            url="https://example.com/policy",
+            id="resource-check"
         )
 
         stack_policy = StackValidationPolicy(
@@ -468,6 +469,7 @@ class GetAnalyzerInfoTests(unittest.TestCase):
         self.assertEqual(["security", "compliance"], list(resource_policy_info.tags))
         self.assertEqual("Fix the resource", resource_policy_info.remediation_steps)
         self.assertEqual("https://example.com/policy", resource_policy_info.url)
+        self.assertEqual("resource-check", resource_policy_info.id)
 
         # Check stack policy
         stack_policy_info = next(p for p in result.policies if p.name == "stack-policy")
