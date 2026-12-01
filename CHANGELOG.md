@@ -2,6 +2,7 @@
 
 - Python: Support protobuf v6.x
 - Python: Return exceptions correctly
+- Add an optional `id` to policies that identifies the same check across a publisher's policy packs
 
 ## 1.21.0 (2026-05-20)
 

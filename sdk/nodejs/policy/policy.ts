@@ -204,6 +204,11 @@ export interface Policy {
      * An optional URL to more information about the policy.
      */
     url?: string;
+
+    /**
+     * An optional ID that identifies the same check across a publisher's policy packs.
+     */
+    id?: string;
 }
 
 /**
