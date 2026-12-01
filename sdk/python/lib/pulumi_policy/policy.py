@@ -323,6 +323,11 @@ class Policy(ABC):
     An optional URL to more information about the policy.
     """
 
+    id: Optional[str]
+    """
+    An optional ID that identifies the same check across a publisher's policy packs.
+    """
+
 
     def __init__(self,
                  name: str,
@@ -334,7 +339,8 @@ class Policy(ABC):
                  framework: Optional[PolicyComplianceFramework] = None,
                  tags: Optional[List[str]] = None,
                  remediation_steps: Optional[str] = None,
-                 url: Optional[str] = None) -> None:
+                 url: Optional[str] = None,
+                 id: Optional[str] = None) -> None: # pylint: disable=redefined-builtin
         """
         :param str name: An ID for the policy. Must be unique within the current policy set.
         :param str description: A brief description of the policy rule. e.g., "S3 buckets should have
@@ -348,6 +354,7 @@ class Policy(ABC):
         :param Optional[List[str]] tags: Tags associated with the policy.
         :param Optional[str] remediation_steps: A description of the steps to take to remediate a policy violation.
         :param Optional[str] url: An optional URL to more information about the policy.
+        :param Optional[str] id: An optional ID that identifies the same check across a publisher's policy packs.
         """
         if not name:
             raise TypeError("Missing name argument")
@@ -378,6 +385,8 @@ class Policy(ABC):
             raise TypeError("Expected remediation_steps to be a string")
         if url is not None and not isinstance(url, str):
             raise TypeError("Expected url to be a string")
+        if id is not None and not isinstance(id, str):
+            raise TypeError("Expected id to be a string")
 
         self.name = name
         self.description = description
@@ -389,6 +398,7 @@ class Policy(ABC):
         self.tags = tags
         self.remediation_steps = remediation_steps
         self.url = url
+        self.id = id
 
 
 ReportViolation = Callable[[str, Optional[str]], None]
@@ -710,7 +720,8 @@ class ResourceValidationPolicy(Policy):
                  framework: Optional[PolicyComplianceFramework] = None,
                  tags: Optional[List[str]] = None,
                  remediation_steps: Optional[str] = None,
-                 url: Optional[str] = None) -> None:
+                 url: Optional[str] = None,
+                 id: Optional[str] = None) -> None: # pylint: disable=redefined-builtin
         """
         :param str name: An ID for the policy. Must be unique within the current policy set.
         :param str description: A brief description of the policy rule. e.g., "S3 buckets should have
@@ -731,9 +742,10 @@ class ResourceValidationPolicy(Policy):
         :param Optional[List[str]] tags: Tags associated with the policy.
         :param Optional[str] remediation_steps: A description of the steps to take to remediate a policy violation.
         :param Optional[str] url: An optional URL to more information about the policy.
+        :param Optional[str] id: An optional ID that identifies the same check across a publisher's policy packs.
         """
         super().__init__(name, description, enforcement_level, config_schema, display_name, severity, framework, tags,
-                         remediation_steps, url)
+                         remediation_steps, url, id)
 
         # If this instance isn't a subclass, then validate must be specified.
         not_subclassed = type(self) is ResourceValidationPolicy # pylint: disable=unidiomatic-typecheck
@@ -916,7 +928,8 @@ class StackValidationPolicy(Policy):
                  framework: Optional[PolicyComplianceFramework] = None,
                  tags: Optional[List[str]] = None,
                  remediation_steps: Optional[str] = None,
-                 url: Optional[str] = None) -> None:
+                 url: Optional[str] = None,
+                 id: Optional[str] = None) -> None: # pylint: disable=redefined-builtin
         """
         :param str name: An ID for the policy. Must be unique within the current policy set.
         :param str description: A brief description of the policy rule. e.g., "S3 buckets should have
@@ -931,9 +944,10 @@ class StackValidationPolicy(Policy):
         :param Optional[List[str]] tags: Tags associated with the policy.
         :param Optional[str] remediation_steps: A description of the steps to take to remediate a policy violation.
         :param Optional[str] url: An optional URL to more information about the policy.
+        :param Optional[str] id: An optional ID that identifies the same check across a publisher's policy packs.
         """
         super().__init__(name, description, enforcement_level, config_schema, display_name, severity, framework, tags,
-                         remediation_steps, url)
+                         remediation_steps, url, id)
 
         # If this instance isn't a subclass, then validate must be specified.
         not_subclassed = type(self) is StackValidationPolicy # pylint: disable=unidiomatic-typecheck
@@ -1271,6 +1285,9 @@ class _PolicyAnalyzerServicer(proto.AnalyzerServicer):
 
             if policy.url is not None:
                 policy_info.url = policy.url
+
+            if policy.id is not None:
+                policy_info.id = policy.id
 
             analyzer_info.policies.append(policy_info)
 
