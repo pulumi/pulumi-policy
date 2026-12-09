@@ -189,6 +189,9 @@ export function makeAnalyzerInfo(
         if (policy.url) {
             policyInfo.setUrl(policy.url);
         }
+        if (policy.id) {
+            policyInfo.setId(policy.id);
+        }
 
         policyInfos.push(policyInfo);
     }

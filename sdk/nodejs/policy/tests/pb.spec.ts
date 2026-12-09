@@ -198,6 +198,7 @@ describe("makeAnalyzerInfo", () => {
                 tags: ["security", "cis"],
                 remediationSteps: "Fix the configuration manually",
                 url: "https://example.com/policy-docs",
+                id: "full-featured-check",
                 validateResource: (_args, _reportViolation) => { return; },
             }],
         });
@@ -210,6 +211,7 @@ describe("makeAnalyzerInfo", () => {
         assert.deepEqual(policy.getTagsList(), ["security", "cis"]);
         assert.equal(policy.getRemediationSteps(), "Fix the configuration manually");
         assert.equal(policy.getUrl(), "https://example.com/policy-docs");
+        assert.equal(policy.getId(), "full-featured-check");
 
         const framework = policy.getFramework();
         assert(framework, "Framework should be present");
