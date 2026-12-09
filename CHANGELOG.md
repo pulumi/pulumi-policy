@@ -1,5 +1,7 @@
 ## HEAD (Unreleased)
 
+## 1.22.0 (2026-12-09)
+
 - Python: Support protobuf v6.x
 - Python: Return exceptions correctly
 - Add an optional `id` to policies that identifies the same check across a publisher's policy packs
