@@ -8,7 +8,11 @@
         "policy"
     ],
     "homepage": "https://pulumi.io",
-    "repository": "https://github.com/pulumi/pulumi-policy",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/pulumi/pulumi-policy.git",
+        "directory": "sdk/nodejs/policy"
+    },
     "dependencies": {
         "@grpc/grpc-js": "^1.10.1",
         "@pulumi/pulumi": "^3.280.0",

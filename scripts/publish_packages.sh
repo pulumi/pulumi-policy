@@ -26,7 +26,7 @@ publish() {
     fi
 
     # Now, perform the publish.
-    npm publish -tag ${NPM_TAG}
+    npm publish --tag "${NPM_TAG}"
     npm info 2>/dev/null
 
     # And finally restore the original package.json.
