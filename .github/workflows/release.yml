@@ -12,7 +12,7 @@ env:
   ESC_ACTION_OIDC_ORGANIZATION: pulumi
   ESC_ACTION_OIDC_REQUESTED_TOKEN_TYPE: urn:pulumi:token-type:access_token:organization
   ESC_ACTION_ENVIRONMENT: imports/github-secrets
-  ESC_ACTION_EXPORT_ENVIRONMENT_VARIABLES: NODE_AUTH_TOKEN=NPM_TOKEN,NPM_TOKEN,PULUMI_ACCESS_TOKEN=PULUMI_ACCESS_TOKEN_STAGING,SLACK_WEBHOOK_URL,PYPI_PASSWORD=PYPI_API_TOKEN
+  ESC_ACTION_EXPORT_ENVIRONMENT_VARIABLES: PULUMI_ACCESS_TOKEN=PULUMI_ACCESS_TOKEN_STAGING,SLACK_WEBHOOK_URL,PYPI_PASSWORD=PYPI_API_TOKEN
 jobs:
   lint:
     name: lint
@@ -90,8 +90,9 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v3
         with:
+          # No registry-url: it makes setup-node write an .npmrc and export a placeholder
+          # NODE_AUTH_TOKEN; trusted publishing wants no token. npm defaults to npmjs.org.
           node-version: ${{matrix.node-version}}
-          registry-url: https://registry.npmjs.org
       - name: Setup Python
         uses: actions/setup-python@v4
         with:
@@ -111,6 +112,15 @@ jobs:
         run: make only_test_fast
       - name: Run Integration Tests
         run: make test_all
+      # npm trusted publishing (OIDC) needs npm >= 11.5.1, which Node 24 bundles.
+      # Build and tests above keep using the matrix Node version.
+      - name: Setup Node 24 for publishing
+        uses: actions/setup-node@v3
+        with:
+          node-version: 24.x
+      # npm authenticates via trusted publishing (OIDC), which needs `id-token: write`
+      # (granted by the workflow-level `permissions: write-all`).
+      # See https://docs.npmjs.com/trusted-publishers
       - name: Publish
         run: make publish_packages
       - name: Trigger Python SDK docs build
