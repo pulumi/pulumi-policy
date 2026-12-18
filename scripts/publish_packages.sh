@@ -38,7 +38,9 @@ publish() {
 publish policy
 
 echo "Publishing Pip package to pypi.org:"
+# No -u/-p: twine (>= 6.1.0) defaults to __token__ on PyPI and exchanges the
+# GitHub Actions OIDC token for a short-lived upload token (trusted publishing).
 twine upload \
-    -u "${PYPI_USERNAME}" -p "${PYPI_PASSWORD}" \
+    --non-interactive \
     "${ROOT}/sdk/python/env/src/dist"/*.whl \
-    --skip-existing \
+    --skip-existing
