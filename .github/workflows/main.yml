@@ -6,13 +6,12 @@ env:
   PROVIDER: policy
   PULUMI_API: https://api.pulumi-staging.io
   PULUMI_TEST_OWNER: moolumi
-  PYPI_USERNAME: __token__
   VERSION: ${{ github.event.client_payload.ref }}
   ESC_ACTION_OIDC_AUTH: true
   ESC_ACTION_OIDC_ORGANIZATION: pulumi
   ESC_ACTION_OIDC_REQUESTED_TOKEN_TYPE: urn:pulumi:token-type:access_token:organization
   ESC_ACTION_ENVIRONMENT: imports/github-secrets
-  ESC_ACTION_EXPORT_ENVIRONMENT_VARIABLES: PULUMI_ACCESS_TOKEN=PULUMI_ACCESS_TOKEN_STAGING,SLACK_WEBHOOK_URL,PYPI_PASSWORD=PYPI_API_TOKEN
+  ESC_ACTION_EXPORT_ENVIRONMENT_VARIABLES: PULUMI_ACCESS_TOKEN=PULUMI_ACCESS_TOKEN_STAGING,SLACK_WEBHOOK_URL
 jobs:
   lint:
     name: lint
@@ -99,7 +98,7 @@ jobs:
           python-version: ${{matrix.python-version}}
       - name: Install pipenv
         run: |
-          python -m pip install --upgrade pipenv pip requests wheel urllib3 chardet twine
+          python -m pip install --upgrade pipenv pip requests wheel urllib3 chardet 'twine>=6.1.0'
       - name: Install Bun
         uses: oven-sh/setup-bun@v2
       - name: Ensure dependencies
@@ -127,9 +126,9 @@ jobs:
         uses: actions/setup-node@v3
         with:
           node-version: 24.x
-      # npm authenticates via trusted publishing (OIDC), which needs `id-token: write`
+      # npm and PyPI authenticate via trusted publishing (OIDC), which needs `id-token: write`
       # (granted by the workflow-level `permissions: write-all`).
-      # See https://docs.npmjs.com/trusted-publishers
+      # See https://docs.npmjs.com/trusted-publishers and https://docs.pypi.org/trusted-publishers/
       - name: Publish
         run: make publish_packages
     strategy:
