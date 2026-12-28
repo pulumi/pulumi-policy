@@ -1,5 +1,7 @@
 ## HEAD (Unreleased)
 
+- Python: A list in resource inputs now compares equal with `==` to a plain list with the same items, also when nested in lists and dicts, and comparing a list with an unknown item raises `UnknownValueError`. Slicing such a list no longer exposes the internal marker for an unknown value; reading an unknown item through a slice raises `UnknownValueError` with the item's path in the original list.
+
 ## 1.22.0 (2026-12-09)
 
 - Python: Support protobuf v6.x

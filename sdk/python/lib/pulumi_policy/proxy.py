@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from collections.abc import Mapping, Sequence
 
@@ -81,17 +81,33 @@ def unknown_checking_proxy(props: Dict[str, Any]) -> Dict[str, Any]:
 
 
 class _ListProxy(Sequence):
-    def __init__(self, target: List[Any], props_acc: List[str]):
+    def __init__(self, target: List[Any], props_acc: List[str], indices: Optional[range] = None):
         self.__target = target
         self.__props_acc = props_acc
+        # For a slice, the indices of its items in the original list, used in error paths.
+        self.__indices = indices
 
     def __getitem__(self, key):
         if key == "__target":
             return self.__target
-        return _raise_if_unknown(key, self.__target[key], self.__props_acc)
+        if isinstance(key, slice):
+            indices = self.__indices if self.__indices is not None else range(len(self.__target))
+            return _ListProxy(self.__target[key], self.__props_acc, indices[key])
+        val = self.__target[key]
+        index = key if self.__indices is None else self.__indices[key]
+        return _raise_if_unknown(index, val, self.__props_acc)
 
     def __len__(self):
         return len(self.__target)
+
+    def __eq__(self, other):
+        if not isinstance(other, (list, _ListProxy)):
+            return NotImplemented
+        # Lists of different lengths are never equal, so their items need not be known.
+        if len(self) != len(other):
+            return False
+        # Read every item, so that an unknown one raises rather than reading as a mismatch.
+        return list(self) == list(other)
 
 
 class _DictProxy(Mapping):
