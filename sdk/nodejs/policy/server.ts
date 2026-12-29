@@ -322,7 +322,7 @@ export function makeAnalyzeRpcFun(
                             },
 
                             asType: function <TResource extends Resource, TArgs>(
-                                resourceClass: { new(name: string, args: TArgs, ...rest: any[]): TResource },
+                                resourceClass: { new(resourceName: string, resourceArgs: TArgs, ...rest: any[]): TResource },
                             ): Unwrap<NonNullable<TArgs>> | undefined {
                                 return isTypeOf(type, resourceClass)
                                     ? props as Unwrap<NonNullable<TArgs>>
@@ -715,7 +715,7 @@ export function makeRemediateRpcFun(
                         return isTypeOf(type, resourceClass);
                     },
                     asType: function <TResource extends Resource, TArgs>(
-                        resourceClass: { new(name: string, args: TArgs, ...rest: any[]): TResource },
+                        resourceClass: { new(resourceName: string, resourceArgs: TArgs, ...rest: any[]): TResource },
                     ): Unwrap<NonNullable<TArgs>> | undefined {
                         return isTypeOf(type, resourceClass)
                             ? props as Unwrap<NonNullable<TArgs>>
