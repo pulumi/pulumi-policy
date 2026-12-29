@@ -28,7 +28,13 @@ module.exports = {
         "header"
     ],
     "rules": {
-        "@typescript-eslint/class-name-casing": "error",
+        "@typescript-eslint/naming-convention": [
+            "error",
+            {
+                "selector": "class",
+                "format": ["PascalCase"]
+            }
+        ],
         "@typescript-eslint/explicit-member-accessibility": [
             "off",
             {
@@ -48,7 +54,6 @@ module.exports = {
                 "SwitchCase": 1
             }
         ],
-        "@typescript-eslint/interface-name-prefix": "off",
         "@typescript-eslint/member-delimiter-style": [
             "error",
             {
@@ -147,7 +152,8 @@ module.exports = {
         "no-multiple-empty-lines": "off",
         "no-new-wrappers": "error",
         "no-redeclare": "error",
-        "no-shadow": [
+        "no-shadow": "off",
+        "@typescript-eslint/no-shadow": [
             "error",
             {
                 "hoist": "all"
